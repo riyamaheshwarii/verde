@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum InteractionType {
+  VIEW
+  LIKE
+  ADD_TO_CART
+  PURCHASE
+  REMOVE_FROM_WISHLIST
+}
+
+model Product {
+  id                  String   @id @default(cuid())
+  slug                String   @unique
+  name                String
+  description         String
+  category            String
+  brand               String
+  price               Decimal  @db.Decimal(10, 2)
+  compareAtPrice      Decimal? @db.Decimal(10, 2)
+  materials           String[]
+  colors              String[]
+  sizes               String[]
+  images              String[]
+  sustainabilityScore Int      @default(0)
+  stock               Int      @default(0)
+  isFeatured          Boolean  @default(false)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  interactions Interaction[]
+
+  @@index([category])
+  @@index([isFeatured])
+  @@index([isActive])
+}
+
+model CustomerProfile {
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  stylePreferences       String[]
+  preferredColors        String[]
+  preferredCategories    String[]
+  budgetMin              Decimal? @db.Decimal(10, 2)
+  budgetMax              Decimal? @db.Decimal(10, 2)
+  sustainabilityPriority Int      @default(3)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
+
+model Interaction {
+  id        String          @id @default(cuid())
+  userId    String
+  productId String
+  type      InteractionType
+  createdAt DateTime        @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([productId, type])
+}
+
+
+enum OrderStatus {
+  PLACED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  DEMO_UPI
+  DEMO_CARD
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  COD_PENDING
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orderNumber     String        @unique
+
+  customerName    String
+  email           String
+  phone           String
+
+  address         String
+  apartment       String?
+  city            String
+  state           String
+  postalCode      String
+  country         String        @default("India")
+
+  subtotal        Decimal
+  shippingCharge  Decimal       @default(0)
+  total            Decimal
+
+  status          OrderStatus   @default(PLACED)
+  paymentMethod   PaymentMethod
+  paymentStatus   PaymentStatus @default(PENDING)
+
+  items           OrderItem[]
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([email])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId   String
+  productName String
+  productSlug String
+  image       String
+
+  price       Decimal
+  quantity    Int
+  size        String
+  color       String
+
+  createdAt   DateTime @default(now())
+}
